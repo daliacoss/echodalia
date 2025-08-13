@@ -177,52 +177,32 @@ Ronda::process(const ProcessArgs& args)
   bool reset = isResetting();
   float phsr_fl[4];
   float clk_fl[4];
-  EDModule* expander = dynamic_cast<EDModule*>(getRightExpander().module);
-  bool is_expander = (expander && (expander->getModel() == modelRondaEx));
 
-  if (reset) {
-    for (int i = 0; i < PHASORS_LEN; i++) {
-      phasors[i] = 0;
-      phsr_fl[i] = 0.f;
-      clockPulses[i].trigger();
-    }
-  } else if (run) {
-    double delta = getFreqBase() * getFreqCV() * args.sampleTime;
-    double ratio = 1;
-    bool is_sync;
-    for (int i = 0; i < PHASORS_LEN; i++) {
-      is_sync = syncTriggers[i].processEvent(
-                  getInput(SYNC1_INPUT + i).getVoltage(), 0.1f, 1.0f) ==
-                dsp::SchmittTrigger::TRIGGERED;
-
-      if (is_sync) {
-        phasors[i] = 0;
-        clockPulses[i].trigger();
-      } else {
-        ratio = (double)getFreqRatio(i);
-        phasors[i] += delta * ratio;
-        if (phasors[i] >= 1.0) {
-          phasors[i] = std::fmod(phasors[i], 1.0);
-          clockPulses[i].trigger();
-        }
-      }
-      phsr_fl[i] = (float)phasors[i];
-    }
-  } else {
-    for (int i = 0; i < PHASORS_LEN; i++) {
-      phsr_fl[i] = (float)phasors[i];
-    }
-  }
-
-  simd::float_4 clk_simd;
   for (int i = 0; i < PHASORS_LEN; i++) {
-    clk_fl[i] = (float)clockPulses[i].process(args.sampleTime);
+    // NOTE: we still have to process the sync inputs on every frame, even if
+    // we're ignoring the results
+    bool is_sync = (syncTriggers[i].processEvent(
+                      getInput(SYNC1_INPUT + i).getVoltage(), 0.1f, 1.0f) ==
+                    dsp::SchmittTrigger::TRIGGERED);
+    if (reset || is_sync) {
+      phasors[i] = 0;
+    }
+    if (run) {
+      if (!(phasors[i] < 0) && !(phasors[i] > 0)) {
+        clockPulses[i].trigger();
+      }
+    }
+    clk_fl[i] = (float)clockPulses[i].process(args.sampleTime) * 10.f;
+    // mono clock output
+    getOutput(CLK1_OUTPUT + i).setVoltage(clk_fl[i]);
+    phsr_fl[i] = (float)phasors[i];
   }
-  clk_simd = simd::float_4::load(clk_fl) * 10.f;
-  clk_simd.store(clk_fl);
 
   simd::float_4 phsr_simd =
     simd::fmod(simd::float_4::load(phsr_fl) + getPhase(), 1.f);
+
+  EDModule* expander = dynamic_cast<EDModule*>(getRightExpander().module);
+  bool is_expander = (expander && (expander->getModel() == modelRondaEx));
   if (is_expander) {
     int conn_mask = 0;
     simd::float_4 min_v = expander->getInputOrParamVal4(
@@ -234,19 +214,30 @@ Ronda::process(const ProcessArgs& args)
     RondaExMessage* msg =
       (RondaExMessage*)expander->getLeftExpander().producerMessage;
     msg->phasor = phsr_simd;
-    msg->clock = clk_simd;
+    msg->clock = simd::float_4::load(clk_fl);
+    expander->getLeftExpander().requestMessageFlip();
   } else {
     phsr_simd *= MAX_VOUT;
   }
 
   phsr_simd.store(phsr_fl);
+  double delta = run ? (getFreqBase() * getFreqCV() * args.sampleTime) : 0;
+  double ratio = 1;
   for (int i = 0; i < PHASORS_LEN; i++) {
+    // mono phasor output
     getOutput(PHSR1_OUTPUT + i).setVoltage(phsr_fl[i]);
-    getOutput(CLK1_OUTPUT + i).setVoltage(clk_fl[i]);
-  }
 
-  if (is_expander) {
-    expander->getLeftExpander().requestMessageFlip();
+    // advance the phasor
+    ratio = (double)getFreqRatio(i);
+    phasors[i] += delta * ratio;
+    if (phasors[i] >= 1.0) {
+      phasors[i] = std::fmod(phasors[i], 1.0);
+
+      // NOTE: if the phasor now happens to be exactly 0, this clock pulse will
+      // trigger again at the beginning of the next update. this should be ok as
+      // long as process() is only called once per update)
+      clockPulses[i].trigger();
+    }
   }
 }
 
