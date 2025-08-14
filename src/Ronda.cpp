@@ -94,7 +94,7 @@ public:
     float ratio =
       getInputOrParamVal(RATE1_INPUT + i, RATE1_PARAM + i, is_conn, true);
     if (is_conn) {
-      ratio = std::pow(32.0, math::clamp(ratio, -5.0, 5.0) / 5.0);
+      ratio = dsp::exp2_taylor5(math::clamp(ratio, -5.0, 5.0));
     }
 
     return ratio;
@@ -150,6 +150,8 @@ public:
     for (int i = 0; i < PHASORS_LEN; i++) {
       std::string phsr_name = "Phasor " + std::to_string(i + 1);
       configInput(i + SYNC1_INPUT, phsr_name + " sync");
+      configInput(i + PHASE1_INPUT, phsr_name + " phase");
+      configInput(i + RATE1_INPUT, phsr_name + " rate");
       configParam(i + PHASE1_PARAM, 0.f, 1.f, 0.f, phsr_name + " phase");
       configParam(i + RATE1_PARAM,
                   -1.f,
