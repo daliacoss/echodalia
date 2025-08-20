@@ -11,7 +11,7 @@ const std::vector<NVGcolor> THEME_COLORS = { nvgRGB(0x20, 0x20, 0x20),
                                              nvgRGB(0x3a, 0x00, 0x6b),
                                              nvgRGB(0x77, 0x00, 0x00),
                                              nvgRGB(0x5b, 0x6f, 0x60) };
-const std::vector<std::string> THEME_NAMES = { "Black",
+const std::vector<std::string> THEME_NAMES = { "Charcoal",
                                                "Navy",
                                                "Indigo",
                                                "Red",
