@@ -15,16 +15,26 @@ float
 EDModule::getInputOrParamVal(int input,
                              int param,
                              bool& isInputConnected,
-                             bool useDisplayVal)
+                             bool useDisplayVal,
+                             bool rescaleInput)
 {
   isInputConnected = false;
   rack::Input port = getInput(input);
-  if (!port.isConnected()) {
-    return useDisplayVal ? getParamQuantity(param)->getDisplayValue()
-                         : getParam(param).getValue();
+  rack::ParamQuantity* pq = getParamQuantity(param);
+  if (!pq) {
+    return 0.0;
   }
+
+  if (!port.isConnected()) {
+    return useDisplayVal ? pq->getDisplayValue() : pq->getValue();
+  }
+
   isInputConnected = true;
-  return port.getVoltage();
+  float r = port.getVoltage();
+  if (rescaleInput) {
+    r = rack::math::rescale(r, 0.0, 10.0, pq->getMinValue(), pq->getMaxValue());
+  }
+  return r;
 }
 
 rack::simd::float_4
@@ -116,6 +126,7 @@ init(rack::Plugin* p)
   p->addModel(modelRondaEx);
   p->addModel(modelJab);
   p->addModel(modelAgate);
+  p->addModel(modelCathy);
 }
 
 unsigned int defaultTheme = 0;

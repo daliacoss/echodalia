@@ -25,12 +25,15 @@ struct EDModule : rack::Module
    */
   int panelTheme = -1;
 
+  // virtual float getInputPlusParamVal(int input, int param, bool useDisplayVal);
+
   virtual float getInputOrParamVal(int input, int param);
 
   virtual float getInputOrParamVal(int input,
                                    int param,
                                    bool& isInputConnected,
-                                   bool useDisplayVal = false);
+                                   bool useDisplayVal = false,
+                                   bool rescaleInput = false);
 
   virtual rack::simd::float_4 getParamVal4(int param1st,
                                            bool useDisplayVal = false);
@@ -62,3 +65,4 @@ extern rack::Model* modelRonda;
 extern rack::Model* modelRondaEx;
 extern rack::Model* modelJab;
 extern rack::Model* modelAgate;
+extern rack::Model* modelCathy;

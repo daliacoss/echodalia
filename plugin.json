@@ -1,7 +1,7 @@
 {
   "slug": "Echodalia",
   "name": "Echodalia",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "license": "GPL-3.0-only",
   "brand": "Echodalia",
   "author": "Dalia Coss",
@@ -35,6 +35,12 @@
       "name": "Agate",
       "description": "An addressable gate sequencer",
       "tags": ["Sequencer"]
+    },
+    {
+      "slug": "Cathy",
+      "name": "Cathy",
+      "description": "A chaotic noise generator",
+      "tags": ["Noise", "Oscillator"]
     }
   ]
 }
